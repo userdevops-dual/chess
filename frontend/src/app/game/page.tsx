@@ -22,13 +22,13 @@ export default function GamePage() {
   const [selectedSquare, setSelectedSquare] = useState<{ r: number; c: number } | null>(null);
   const [legalMoves, setLegalMoves] = useState<Move[]>([]);
   const [lastMove, setLastMove] = useState<Move | undefined>();
-  const [mode, setMode] = useState<'local' | 'ai' | 'online'>('local');
+  const [mode, setMode] = useState<'local' | 'ai' | 'online'>('ai');
   const [difficulty, setDifficulty] = useState<Difficulty>('medium');
   const [theme, setTheme] = useState<'classic' | 'dark' | 'wood' | 'neon'>('classic');
   const [playerColor, setPlayerColor] = useState<Color>('w');
   const [timers, setTimers] = useState({ w: 600, b: 600 });
   const [isGameOver, setIsGameOver] = useState(false);
-  const [status, setStatus] = useState<string>('White to move');
+  const [status, setStatus] = useState<string>('White to move (You)');
   const [gameId, setGameId] = useState<string | null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<Move | null>(null);
 
@@ -105,6 +105,23 @@ export default function GamePage() {
     }
   }, [gameData, updateStatus]);
 
+  const switchSides = () => {
+    const newColor = playerColor === 'w' ? 'b' : 'w';
+    setPlayerColor(newColor);
+    // If it's now the AI's turn, it will trigger via useEffect
+  };
+
+  const resetGame = (newMode?: 'local' | 'ai' | 'online') => {
+    setGameState(ChessEngine.createInitialState());
+    setSelectedSquare(null);
+    setLegalMoves([]);
+    setLastMove(undefined);
+    setIsGameOver(false);
+    setStatus('White to move');
+    setTimers({ w: 600, b: 600 });
+    if (newMode) setMode(newMode);
+  };
+
   const onSquareClick = (r: number, c: number) => {
     if (isGameOver) return;
     if ((mode === 'ai' || mode === 'online') && gameState.turn !== playerColor) return;
@@ -128,6 +145,7 @@ export default function GamePage() {
 
   // AI Move with variable thinking delay
   useEffect(() => {
+    console.log('Mode:', mode, 'Turn:', gameState.turn, 'Player:', playerColor);
     if (mode === 'ai' && gameState.turn !== playerColor && !isGameOver) {
       const delays: Record<Difficulty, [number, number]> = {
         easy: [500, 1000],
@@ -138,11 +156,14 @@ export default function GamePage() {
       const [min, max] = delays[difficulty];
       const thinkingTime = Math.floor(Math.random() * (max - min) + min);
 
+      console.log(`AI is thinking for ${thinkingTime}ms...`);
       const timer = setTimeout(() => {
         const bestMove = ChessAI.getBestMove(gameState, difficulty);
+        console.log('AI Best Move:', bestMove);
         if (bestMove) {
           // AI automatically promotes to Queen for now
-          if (gameState.board[bestMove.from.r][bestMove.from.c]?.type === 'p' && (bestMove.to.r === 0 || bestMove.to.r === 7)) {
+          const piece = gameState.board[bestMove.from.r][bestMove.from.c];
+          if (piece?.type === 'p' && (bestMove.to.r === 0 || bestMove.to.r === 7)) {
             bestMove.promotion = 'q';
           }
           handleMove(bestMove);
@@ -178,8 +199,15 @@ export default function GamePage() {
           PRO CHESS ARENA
         </h1>
         <div className="flex gap-4">
+          <button 
+            title="Switch Sides"
+            className="p-2 hover:bg-white/10 rounded-full transition-colors text-blue-400"
+            onClick={switchSides}
+          >
+            <Share2 className="w-6 h-6 rotate-90" />
+          </button>
           <button className="p-2 hover:bg-white/10 rounded-full transition-colors"><Settings className="w-6 h-6" /></button>
-          <button className="p-2 hover:bg-white/10 rounded-full transition-colors" onClick={() => window.location.reload()}><RotateCcw className="w-6 h-6" /></button>
+          <button className="p-2 hover:bg-white/10 rounded-full transition-colors" onClick={() => resetGame()}><RotateCcw className="w-6 h-6" /></button>
         </div>
       </div>
 
@@ -288,19 +316,25 @@ export default function GamePage() {
 
              <div className="flex gap-4">
                 <button 
-                  onClick={() => setMode('ai')} 
+                  onClick={() => resetGame('ai')} 
                   className={cn("flex-1 py-2 rounded-lg text-sm font-bold transition-all", mode === 'ai' ? "bg-yellow-500 text-black" : "bg-white/5 hover:bg-white/10")}
                 >
                   Play AI
                 </button>
                 <button 
+                  onClick={() => resetGame('local')} 
+                  className={cn("flex-1 py-2 rounded-lg text-sm font-bold transition-all", mode === 'local' ? "bg-yellow-500 text-black" : "bg-white/5 hover:bg-white/10")}
+                >
+                  Local
+                </button>
+                <button 
                   onClick={() => {
-                    setMode('online');
+                    resetGame('online');
                     if (!gameId) createGame();
                   }} 
                   className={cn("flex-1 py-2 rounded-lg text-sm font-bold transition-all", mode === 'online' ? "bg-yellow-500 text-black" : "bg-white/5 hover:bg-white/10")}
                 >
-                  Multiplayer
+                  PvP
                 </button>
              </div>
 
