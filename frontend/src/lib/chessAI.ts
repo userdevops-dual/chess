@@ -100,21 +100,26 @@ export class ChessAI {
     if (moves.length === 0) return null;
 
     let bestMove = null;
-    let bestValue = -Infinity;
-    let alpha = -Infinity;
-    let beta = Infinity;
-
+    const isMaximizing = state.turn === 'w';
+    let bestValue = isMaximizing ? -Infinity : Infinity;
+    
     // Shuffle moves to add variety
     moves.sort(() => Math.random() - 0.5);
 
     for (const move of moves) {
-      const newState = ChessEngine.makeMove(state, move);
-      const boardValue = -this.minimax(newState, depth - 1, -beta, -alpha, false);
-      if (boardValue > bestValue) {
-        bestValue = boardValue;
-        bestMove = move;
+      const newState = ChessEngine.makeMove(state, move, true);
+      const boardValue = this.minimax(newState, depth - 1, -Infinity, Infinity, !isMaximizing);
+      if (isMaximizing) {
+        if (boardValue > bestValue) {
+          bestValue = boardValue;
+          bestMove = move;
+        }
+      } else {
+        if (boardValue < bestValue) {
+          bestValue = boardValue;
+          bestMove = move;
+        }
       }
-      alpha = Math.max(alpha, boardValue);
     }
 
     return bestMove;
@@ -125,14 +130,16 @@ export class ChessAI {
 
     const moves = ChessEngine.getAllValidMoves(state);
     if (moves.length === 0) {
-      if (ChessEngine.isInCheck(state.board, state.turn)) return -100000;
-      return 0;
+      if (ChessEngine.isInCheck(state.board, state.turn)) {
+         return isMaximizing ? -100000 : 100000;
+      }
+      return 0; // Stalemate
     }
 
     if (isMaximizing) {
       let maxEval = -Infinity;
       for (const move of moves) {
-        const newState = ChessEngine.makeMove(state, move);
+        const newState = ChessEngine.makeMove(state, move, true);
         const evaluation = this.minimax(newState, depth - 1, alpha, beta, false);
         maxEval = Math.max(maxEval, evaluation);
         alpha = Math.max(alpha, evaluation);
@@ -142,7 +149,7 @@ export class ChessAI {
     } else {
       let minEval = Infinity;
       for (const move of moves) {
-        const newState = ChessEngine.makeMove(state, move);
+        const newState = ChessEngine.makeMove(state, move, true);
         const evaluation = this.minimax(newState, depth - 1, alpha, beta, true);
         minEval = Math.min(minEval, evaluation);
         beta = Math.min(beta, evaluation);

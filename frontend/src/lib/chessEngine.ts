@@ -172,7 +172,7 @@ export class ChessEngine {
   }
 
   static leavesKingInCheck(state: GameState, move: Move): boolean {
-    const nextState = this.makeMove(state, move);
+    const nextState = this.makeMove(state, move, true);
     return this.isInCheck(nextState.board, state.turn);
   }
 
@@ -223,7 +223,7 @@ export class ChessEngine {
     return false;
   }
 
-  static makeMove(state: GameState, move: Move): GameState {
+  static makeMove(state: GameState, move: Move, skipNotation: boolean = false): GameState {
     const board = state.board.map(row => [...row]);
     const { from, to, promotion } = move;
     const piece = board[from.r][from.c]!;
@@ -231,16 +231,18 @@ export class ChessEngine {
     
     // Generate PGN notation before board update
     let notation = '';
-    if (piece.type === 'k' && Math.abs(from.c - to.c) === 2) {
-      notation = to.c === 6 ? 'O-O' : 'O-O-O';
-    } else {
-      if (piece.type !== 'p') notation += piece.type.toUpperCase();
-      if (target || (piece.type === 'p' && to.c !== from.c)) {
-        if (piece.type === 'p') notation += String.fromCharCode(97 + from.c);
-        notation += 'x';
+    if (!skipNotation) {
+      if (piece.type === 'k' && Math.abs(from.c - to.c) === 2) {
+        notation = to.c === 6 ? 'O-O' : 'O-O-O';
+      } else {
+        if (piece.type !== 'p') notation += piece.type.toUpperCase();
+        if (target || (piece.type === 'p' && to.c !== from.c)) {
+          if (piece.type === 'p') notation += String.fromCharCode(97 + from.c);
+          notation += 'x';
+        }
+        notation += String.fromCharCode(97 + to.c) + (8 - to.r);
+        if (promotion) notation += '=' + promotion.toUpperCase();
       }
-      notation += String.fromCharCode(97 + to.c) + (8 - to.r);
-      if (promotion) notation += '=' + promotion.toUpperCase();
     }
 
     if (piece.type === 'p' && state.enPassant && to.r === state.enPassant.r && to.c === state.enPassant.c) {
@@ -258,7 +260,7 @@ export class ChessEngine {
     }
 
     const nextTurn = state.turn === 'w' ? 'b' : 'w';
-    if (this.isInCheck(board, nextTurn)) {
+    if (!skipNotation && this.isInCheck(board, nextTurn)) {
       const moves = this.getAllValidMoves({ ...state, board, turn: nextTurn });
       notation += moves.length === 0 ? '#' : '+';
     }
@@ -271,7 +273,7 @@ export class ChessEngine {
       halfMoveClock: (piece.type === 'p' || target) ? 0 : state.halfMoveClock + 1,
       enPassant: (piece.type === 'p' && Math.abs(from.r - to.r) === 2) ? { r: (from.r + to.r) / 2, c: from.c } : null,
       castling: { ...state.castling, w: { ...state.castling.w }, b: { ...state.castling.b } },
-      moveHistory: [...state.moveHistory, notation],
+      moveHistory: skipNotation ? state.moveHistory : [...state.moveHistory, notation],
     };
 
     if (piece.type === 'k') newState.castling[piece.color] = { k: false, q: false };
